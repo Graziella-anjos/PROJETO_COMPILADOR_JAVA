@@ -1,0 +1,550 @@
+//1. Estrutura do projeto
+
+MiniCompilador/
+│
+├── src/
+│   ├── Token.java
+│   ├── TipoToken.java
+│   ├── AnalisadorLexico.java
+│   └── Main.java
+│
+├── testes/
+│   └── AnalisadorLexicoTest.java
+│
+└── exemplos/
+    └── programa.txt
+
+    //2. Classe TipoToken.java
+
+
+public enum TipoToken {
+
+    // Palavras reservadas
+    VAR,
+    LET,
+    IF,
+    ELSE,
+    WHILE,
+
+    // Tipos de dados
+    TIPO_INT,
+    TIPO_FLOAT,
+    TIPO_BOOLEAN,
+    TIPO_STRING,
+
+    // Valores
+    IDENTIFICADOR,
+    NUMERO,
+    TEXTO,
+    BOOLEANO,
+
+    // Operadores
+    ATRIBUICAO,
+    ADICAO,
+    SUBTRACAO,
+    MULTIPLICACAO,
+    DIVISAO,
+
+    MAIOR,
+    MENOR,
+    MAIOR_IGUAL,
+    MENOR_IGUAL,
+    IGUAL,
+    DIFERENTE,
+
+    // Símbolos especiais
+    DOIS_PONTOS,
+    PONTO_VIRGULA,
+    VIRGULA,
+    ABRE_PARENTESE,
+    FECHA_PARENTESE,
+    ABRE_CHAVE,
+    FECHA_CHAVE,
+
+    EOF
+}
+
+//3. Classe Token.java
+
+
+public class Token {
+
+    private TipoToken tipo;
+    private String lexema;
+    private int linha;
+    private int coluna;
+
+    public Token(TipoToken tipo, String lexema,
+                 int linha, int coluna) {
+
+        this.tipo = tipo;
+        this.lexema = lexema;
+        this.linha = linha;
+        this.coluna = coluna;
+    }
+
+    public TipoToken getTipo() {
+        return tipo;
+    }
+
+    public String getLexema() {
+        return lexema;
+    }
+
+    public int getLinha() {
+        return linha;
+    }
+
+    public int getColuna() {
+        return coluna;
+    }
+
+    @Override
+    public String toString() {
+        return tipo + " [" + lexema + "]"
+                + " - Linha: " + linha
+                + ", Coluna: " + coluna;
+    }
+}
+
+//4. Classe AnalisadorLexico.java
+
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class AnalisadorLexico {
+
+    private final String codigo;
+    private final List<Token> tokens;
+
+    private int posicao;
+    private int linha;
+    private int coluna;
+
+    public AnalisadorLexico(String codigo) {
+        this.codigo = codigo;
+        this.tokens = new ArrayList<>();
+        this.posicao = 0;
+        this.linha = 1;
+        this.coluna = 1;
+    }
+
+    private char atual() {
+        if (posicao >= codigo.length()) {
+            return '\0';
+        }
+        return codigo.charAt(posicao);
+    }
+
+    private char proximo() {
+        if (posicao + 1 >= codigo.length()) {
+            return '\0';
+        }
+        return codigo.charAt(posicao + 1);
+    }
+
+    private void avancar() {
+        if (atual() == '\n') {
+            linha++;
+            coluna = 1;
+        } else {
+            coluna++;
+        }
+        posicao++;
+    }
+
+    private void adicionarToken(
+            TipoToken tipo, String lexema,
+            int linhaInicial, int colunaInicial) {
+
+        tokens.add(new Token(
+                tipo, lexema, linhaInicial, colunaInicial));
+    }
+
+    public List<Token> analisar() {
+
+        while (posicao < codigo.length()) {
+
+            char c = atual();
+
+            if (Character.isWhitespace(c)) {
+                avancar();
+            }
+
+            // Comentário de uma linha
+            else if (c == '/' && proximo() == '/') {
+                while (posicao < codigo.length()
+                        && atual() != '\n') {
+                    avancar();
+                }
+            }
+
+            // Comentário de múltiplas linhas
+            else if (c == '/' && proximo() == '*') {
+
+                avancar();
+                avancar();
+
+                while (posicao < codigo.length()
+                        && !(atual() == '*' && proximo() == '/')) {
+                    avancar();
+                }
+
+                if (posicao >= codigo.length()) {
+                    throw new RuntimeException(
+                            "Comentário não finalizado. Linha: "
+                                    + linha);
+                }
+
+                avancar();
+                avancar();
+            }
+
+            // Identificadores e palavras reservadas
+            else if (Character.isLetter(c) || c == '_') {
+                identificarPalavra();
+            }
+
+            // Números
+            else if (Character.isDigit(c)) {
+                identificarNumero();
+            }
+
+            // Strings
+            else if (c == '"') {
+                identificarTexto();
+            }
+
+            // Operadores e delimitadores
+            else {
+                identificarSimbolo();
+            }
+        }
+
+        adicionarToken(TipoToken.EOF, "", linha, coluna);
+
+        return tokens;
+    }
+
+    private void identificarPalavra() {
+
+        int inicio = posicao;
+        int linhaInicial = linha;
+        int colunaInicial = coluna;
+
+        while (Character.isLetterOrDigit(atual())
+                || atual() == '_') {
+            avancar();
+        }
+
+        String palavra = codigo.substring(inicio, posicao);
+
+        TipoToken tipo;
+
+        switch (palavra) {
+            case "var":
+                tipo = TipoToken.VAR;
+                break;
+            case "let":
+                tipo = TipoToken.LET;
+                break;
+            case "if":
+                tipo = TipoToken.IF;
+                break;
+            case "else":
+                tipo = TipoToken.ELSE;
+                break;
+            case "while":
+                tipo = TipoToken.WHILE;
+                break;
+            case "int":
+                tipo = TipoToken.TIPO_INT;
+                break;
+            case "float":
+                tipo = TipoToken.TIPO_FLOAT;
+                break;
+            case "boolean":
+                tipo = TipoToken.TIPO_BOOLEAN;
+                break;
+            case "string":
+                tipo = TipoToken.TIPO_STRING;
+                break;
+            case "true":
+            case "false":
+                tipo = TipoToken.BOOLEANO;
+                break;
+            default:
+                tipo = TipoToken.IDENTIFICADOR;
+        }
+
+        adicionarToken(tipo, palavra, linhaInicial, colunaInicial);
+    }
+
+    private void identificarNumero() {
+
+        int inicio = posicao;
+        int linhaInicial = linha;
+        int colunaInicial = coluna;
+
+        while (Character.isDigit(atual())) {
+            avancar();
+        }
+
+        if (atual() == '.' && Character.isDigit(proximo())) {
+            avancar();
+
+            while (Character.isDigit(atual())) {
+                avancar();
+            }
+        }
+
+        String numero = codigo.substring(inicio, posicao);
+
+        adicionarToken(TipoToken.NUMERO,
+                numero, linhaInicial, colunaInicial);
+    }
+
+    private void identificarTexto() {
+
+        int linhaInicial = linha;
+        int colunaInicial = coluna;
+
+        avancar();
+
+        int inicio = posicao;
+
+        while (posicao < codigo.length()
+                && atual() != '"'
+                && atual() != '\n') {
+            avancar();
+        }
+
+        if (atual() != '"') {
+            throw new RuntimeException(
+                    "Texto não finalizado. Linha: " + linha);
+        }
+
+        String texto = codigo.substring(inicio, posicao);
+
+        avancar();
+
+        adicionarToken(TipoToken.TEXTO,
+                texto, linhaInicial, colunaInicial);
+    }
+
+    private void identificarSimbolo() {
+
+        int linhaInicial = linha;
+        int colunaInicial = coluna;
+
+        char c = atual();
+        char p = proximo();
+
+        TipoToken tipo;
+        String lexema = String.valueOf(c);
+
+        if (c == '=' && p == '=') {
+            tipo = TipoToken.IGUAL;
+            lexema = "==";
+        } else if (c == '!' && p == '=') {
+            tipo = TipoToken.DIFERENTE;
+            lexema = "!=";
+        } else if (c == '>' && p == '=') {
+            tipo = TipoToken.MAIOR_IGUAL;
+            lexema = ">=";
+        } else if (c == '<' && p == '=') {
+            tipo = TipoToken.MENOR_IGUAL;
+            lexema = "<=";
+        } else {
+
+            switch (c) {
+                case '=': tipo = TipoToken.ATRIBUICAO; break;
+                case '+': tipo = TipoToken.ADICAO; break;
+                case '-': tipo = TipoToken.SUBTRACAO; break;
+                case '*': tipo = TipoToken.MULTIPLICACAO; break;
+                case '/': tipo = TipoToken.DIVISAO; break;
+                case '>': tipo = TipoToken.MAIOR; break;
+                case '<': tipo = TipoToken.MENOR; break;
+                case ':': tipo = TipoToken.DOIS_PONTOS; break;
+                case ';': tipo = TipoToken.PONTO_VIRGULA; break;
+                case ',': tipo = TipoToken.VIRGULA; break;
+                case '(': tipo = TipoToken.ABRE_PARENTESE; break;
+                case ')': tipo = TipoToken.FECHA_PARENTESE; break;
+                case '{': tipo = TipoToken.ABRE_CHAVE; break;
+                case '}': tipo = TipoToken.FECHA_CHAVE; break;
+
+                default:
+                    throw new RuntimeException(
+                            "Caractere inválido: " + c
+                            + " - Linha: " + linha
+                            + ", Coluna: " + coluna);
+            }
+        }
+
+        avancar();
+
+        if (lexema.length() == 2) {
+            avancar();
+        }
+
+        adicionarToken(tipo, lexema, linhaInicial, colunaInicial);
+    }
+}
+
+//5. Classe Main.java
+
+
+import java.util.List;
+
+public class Main {
+
+    public static void main(String[] args) {
+
+        String codigo = """
+                let idade: int = 20;
+
+                if (idade > 18) {
+                    let aprovado: boolean = true;
+                }
+                """;
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico(codigo);
+
+        try {
+
+            List<Token> tokens = scanner.analisar();
+
+            System.out.println("ANALISADOR LEXICO");
+            System.out.println("-------------------------");
+
+            for (Token token : tokens) {
+                System.out.println(token);
+            }
+
+        } catch (RuntimeException erro) {
+
+            System.out.println("ERRO LEXICO: "
+                    + erro.getMessage());
+        }
+    }
+}
+
+//6. Testes unitários – JUnit 5
+
+
+import org.junit.jupiter.api.Test;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class AnalisadorLexicoTest {
+
+    @Test
+    public void deveReconhecerPalavrasReservadas() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico("let var if else");
+
+        List<Token> tokens = scanner.analisar();
+
+        assertEquals(TipoToken.LET, tokens.get(0).getTipo());
+        assertEquals(TipoToken.VAR, tokens.get(1).getTipo());
+        assertEquals(TipoToken.IF, tokens.get(2).getTipo());
+        assertEquals(TipoToken.ELSE, tokens.get(3).getTipo());
+    }
+
+    @Test
+    public void deveReconhecerTiposDeDados() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico("int float boolean string");
+
+        List<Token> tokens = scanner.analisar();
+
+        assertEquals(TipoToken.TIPO_INT, tokens.get(0).getTipo());
+        assertEquals(TipoToken.TIPO_FLOAT, tokens.get(1).getTipo());
+        assertEquals(TipoToken.TIPO_BOOLEAN, tokens.get(2).getTipo());
+        assertEquals(TipoToken.TIPO_STRING, tokens.get(3).getTipo());
+    }
+
+    @Test
+    public void deveReconhecerIdentificadores() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico("idade nome");
+
+        List<Token> tokens = scanner.analisar();
+
+        assertEquals("idade", tokens.get(0).getLexema());
+        assertEquals("nome", tokens.get(1).getLexema());
+
+        assertEquals(TipoToken.IDENTIFICADOR,
+                tokens.get(0).getTipo());
+    }
+
+    @Test
+    public void deveReconhecerNumeros() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico("100 25.5");
+
+        List<Token> tokens = scanner.analisar();
+
+        assertEquals("100", tokens.get(0).getLexema());
+        assertEquals("25.5", tokens.get(1).getLexema());
+    }
+
+    @Test
+    public void deveReconhecerOperadores() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico(">= <= == !=");
+
+        List<Token> tokens = scanner.analisar();
+
+        assertEquals(TipoToken.MAIOR_IGUAL, tokens.get(0).getTipo());
+        assertEquals(TipoToken.MENOR_IGUAL, tokens.get(1).getTipo());
+        assertEquals(TipoToken.IGUAL, tokens.get(2).getTipo());
+        assertEquals(TipoToken.DIFERENTE, tokens.get(3).getTipo());
+    }
+
+    @Test
+    public void deveIgnorarComentarios() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico(
+                        "let idade: int = 20; // comentário"
+                );
+
+        List<Token> tokens = scanner.analisar();
+
+        assertEquals(8, tokens.size());
+        assertEquals(TipoToken.EOF,
+                tokens.get(tokens.size() - 1).getTipo());
+    }
+
+    @Test
+    public void deveIdentificarCaractereInvalido() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico("@");
+
+        assertThrows(RuntimeException.class,
+                scanner::analisar);
+    }
+
+    @Test
+    public void deveReconhecerTexto() {
+
+        AnalisadorLexico scanner =
+                new AnalisadorLexico("\"Maria\"");
+
+        List<Token> tokens = scanner.analisar();
+
+        assertEquals(TipoToken.TEXTO, tokens.get(0).getTipo());
+        assertEquals("Maria", tokens.get(0).getLexema());
+    }
+}
+
